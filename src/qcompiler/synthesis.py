@@ -60,11 +60,43 @@ def synthesize_1q(unitary: np.ndarray, qubit: int, tol: float = 1e-9) -> list[Ga
     u_su2 = unitary / np.sqrt(det)
 
     # Extract Z-X-Z Euler angles: U_su2 = Rz(phi) @ Rx(theta) @ Rz(lam)
-    theta = 2.0 * np.arccos(np.clip(np.abs(u_su2[0, 0]), 0.0, 1.0))
+    # arctan2 avoids arccos precision loss near theta = 0 and theta = pi
+    theta = 2.0 * np.arctan2(np.abs(u_su2[1, 0]), np.abs(u_su2[0, 0]))
     phi_plus_lam = 2.0 * np.angle(u_su2[1, 1]) if np.cos(theta / 2.0) > tol else 0.0
     phi_minus_lam = 2.0 * np.angle(1j * u_su2[1, 0]) if np.sin(theta / 2.0) > tol else 0.0
     phi = 0.5 * (phi_plus_lam + phi_minus_lam)
     lam = 0.5 * (phi_plus_lam - phi_minus_lam)
+
+    def _wrap(angle: float) -> float:
+        return float((angle + np.pi) % (2.0 * np.pi) - np.pi)
+
+    # Fast path 1: pure Z rotation (0 physical pulses)
+    if theta <= tol:
+        wrapped = _wrap(phi + lam)
+        return [GateOp("rz", (qubit,), params=(wrapped,))] if abs(wrapped) > tol else []
+
+    # Fast path 2: native X + optional virtual Rz (1 physical pulse instead of 2 SX)
+    # Since Rz(alpha) @ X == i * [[0, -i e^{-i alpha/2}], [-i e^{i alpha/2}, 0]],
+    # circuit time order is X first, then Rz(phi - lam).
+    if abs(np.pi - theta) <= tol:
+        ops: list[GateOp] = [GateOp("x", (qubit,))]
+        wrapped = _wrap(phi_minus_lam)
+        if abs(wrapped) > tol:
+            ops.append(GateOp("rz", (qubit,), params=(wrapped,)))
+        return ops
+
+    # Optional fast path 3: single-SX family (H, SX, Sxdg, Ry(±pi/2), Rz·H·Rz)
+    # Circuit order for Rz(phi) @ Rx(pi/2) @ Rz(lam) is lam, SX, phi
+    if abs(np.pi / 2.0 - theta) <= tol:
+        ops: list[GateOp] = []
+        for name, angle in (("rz", lam), ("sx", None), ("rz", phi)):
+            if name == "rz" and angle is not None:
+                wrapped = _wrap(angle)
+                if abs(wrapped) > tol:
+                    ops.append(GateOp("rz", (qubit,), params=(wrapped,)))
+            else:
+                ops.append(GateOp("sx", (qubit,)))
+        return ops
 
     # Map Rz(phi) · Rx(theta) · Rz(lam) -> Rz(phi - pi/2) · SX · Rz(pi - theta) · SX · Rz(lam - pi/2)
     # Reordered to left-to-right circuit execution order (lam first, phi last)
@@ -78,11 +110,11 @@ def synthesize_1q(unitary: np.ndarray, qubit: int, tol: float = 1e-9) -> list[Ga
 
     ops: list[GateOp] = []
     for name, angle in raw_sequence:
-        if name == "rz":
+        if name == "rz" and angle is not None:
             # Wrap angle into (-pi, pi] and skip near-zero rotations
-            wrapped = (angle + np.pi) % (2.0 * np.pi) - np.pi
+            wrapped = _wrap(angle)
             if abs(wrapped) > tol:
-                ops.append(GateOp("rz", (qubit,), params=(float(wrapped),)))
+                ops.append(GateOp("rz", (qubit,), params=(wrapped,)))
         else:
             ops.append(GateOp("sx", (qubit,)))
     return ops
