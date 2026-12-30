@@ -1,6 +1,36 @@
 # qcompiler
 A lightweight, modular hardware-aware quantum circuit compiler written in Python. `qcompiler` lowers high-level Qiskit circuits into a hardware-agnostic Intermediate Representation (IR), maps and routes them onto a constrained 1D linear quantum processor, synthesizes native gate sequences, and formally verifies unitary equivalence.
 
+## Benchmarks
+
+Evaluated on a simulated 4-qubit 1D linear chain (`0–1–2–3`) with native basis `{Rz, SX, X, CZ}` (`error_1q = 2.5e-4`, `error_2q = 6.0e-3`). Virtual `Rz` gates are modeled as zero-duration, zero-error software phase updates.
+
+On **4Q QPE**, `qcompiler` matches Qiskit `optimization_level=1` on two-qubit `CZ` count (`27` vs. `27`), pulse depth (`57` vs. `58`), and estimated fidelity (`0.8393` vs. `0.8384`). Both compiled circuits pass full-unitary Hilbert-Schmidt verification (`fidelity = 1.0`) up to global phase and qubit permutation.
+
+![Benchmark comparison of qcompiler vs. Qiskit O1 and O3 on 4Q Grover and 4Q QPE](benchmark_results.png)
+
+| Circuit | Compiler | Depth | PDepth | Total | Phys1Q | vRz | 2Q | Est. Fid | Valid |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 4Q Grover | **qcompiler** | 449 | 225 | 814 | 242 | 454 | 118 | 0.4627 | True |
+| 4Q Grover | Qiskit O1 | 215 | 137 | 301 | 129 | 111 | 61 | 0.6708 | — |
+| 4Q Grover | Qiskit O3 | 167 | 122 | 248 | 120 | 75 | 53 | 0.7054 | — |
+| 4Q QPE | **qcompiler** | 110 | 57 | 171 | 51 | 93 | 27 | 0.8393 | True |
+| 4Q QPE | Qiskit O1 | 95 | 58 | 134 | 55 | 52 | 27 | 0.8384 | — |
+| 4Q QPE | Qiskit O3 | 57 | 41 | 89 | 41 | 28 | 20 | 0.8776 | — |
+
+<sub>**Legend:** `PDepth` = circuit depth excluding virtual `Rz` · `Phys1Q` = physical `SX`/`X` pulses · `vRz` = virtual `Rz` phase shifts · `2Q` = native `CZ` gates · `Est. Fid` = `(1 − 2.5e-4)^Phys1Q · (1 − 6.0e-3)^2Q` (omits T1/T2 decay, crosstalk, and readout error).</sub>
+
+### Takeaways & Known Gaps
+* **1Q synthesis:** Fast paths for pure `Rz`, native `X`, and single-`SX` (`θ = π/2`) unitaries bring `qcompiler` to **1.89** physical 1Q pulses per `CZ` on QPE and **2.05** on Grover (vs. 2.04–2.26 for Qiskit O1/O3).
+* **Grover 2Q overhead:** Pre-routing `MCMT` unrolling and greedy shortest-path SWAP routing (no lookahead or 2Q block resynthesis) leave a ~1.9× `CZ` gap vs. O1 on Grover (`118` vs. `61`).
+* **Virtual `Rz` count:** Commuting `Rz` across `CZ` gates would trim remaining `vRz` overhead (~1.8–1.9 per `Phys1Q` vs. ~0.6–0.9 in Qiskit).
+
+### Reproduce
+```bash
+pip install -e ".[dev]"
+python examples/benchmark_suite.py
+pytest
+```
 
 ## Target Hardware Model
 
