@@ -19,16 +19,22 @@ def verify_equivalence(
     original_qc: QuantumCircuit,
     compiled_qc: QuantumCircuit,
     final_layout: LayoutMap,
-    atol = 1e-7,
+    initial_layout: LayoutMap | None = None,
+    atol: float = 1e-7,
 ) -> bool:
-    """Verify that the original and compiled circuits are equivalent up to a global phase."""
     u_orig = Operator(original_qc).data
     u_comp = Operator(compiled_qc).data
-    perm = build_permutation_matrix(final_layout, original_qc.num_qubits)
+    num_qubits = original_qc.num_qubits
 
-    u_expected = perm @ u_orig
-    dim = 2 ** original_qc.num_qubits
-    # Hilbert-Schmidt fidelity is 1.0 iff U_comp == exp(i * phi) * U_expected
+    init_layout = (
+        initial_layout
+        if initial_layout is not None
+        else LayoutMap({i: i for i in range(num_qubits)})
+    )
+    p_init = build_permutation_matrix(init_layout, num_qubits)
+    p_final = build_permutation_matrix(final_layout, num_qubits)
+
+    u_expected = p_final @ u_orig @ p_init.T
+    dim = 2 ** num_qubits
     fidelity = np.abs(np.trace(u_expected.conj().T @ u_comp)) / dim
-
     return bool(np.isclose(fidelity, 1.0, atol=atol))

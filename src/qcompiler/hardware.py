@@ -47,3 +47,9 @@ class HardwareTarget:
     def neighbors(self, p: int) -> list[int]:
         """Return a list of indices of physical qubits that are directly connected to the given qubit."""
         return list(self.coupling_graph.neighbors(p))
+
+    @property
+    def edges(self) -> list[tuple[int, int]]:
+        """Return all undirected physical coupler edges in the coupling graph."""
+        return list(self.coupling_graph.edges())
+

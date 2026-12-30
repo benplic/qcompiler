@@ -101,10 +101,10 @@ def synthesize_circuit(ir: CircuitIR, target: HardwareTarget, tol: float = 1e-9)
         pending_1q[q] = np.eye(2, dtype=complex)
 
     for op in ir.ops:
-        expanded_ops = decompose_2qubit_gate(op, target) if op.is_two_qubit else [op]
+        expanded_ops = decompose_2qubit_gate(op, target) if op.is_two_qubit_gate else [op]
 
         for sub_op in expanded_ops:
-            if not sub_op.is_two_qubit:
+            if not sub_op.is_two_qubit_gate:
                 if sub_op.matrix is None:
                     raise ValueError(f"1Q GateOp '{sub_op.name}' is missing its matrix.")
                 q = sub_op.qubits[0]

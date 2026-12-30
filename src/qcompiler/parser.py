@@ -24,6 +24,6 @@ def parse_qiskit_circuit(qc: QuantumCircuit, max_qubits: int = 4) -> CircuitIR:
         qubits = tuple(unrolled.find_bit(q).index for q in inst.qubits)
         params = tuple(float(p) for p in inst.operation.params)
         matrix = Operator(inst.operation).data
-        ir.append_gate(GateOp(name=name, qubits=qubits, params=params, matrix=matrix))
+        ir.append(GateOp(name=name, qubits=qubits, params=params, matrix=matrix))
 
     return ir

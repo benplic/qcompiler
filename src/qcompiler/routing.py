@@ -6,13 +6,17 @@ def route_circuit(ir: CircuitIR, target: HardwareTarget) -> CircuitIR:
     Route a hardware-agnostic circuit IR to a specific hardware target, inserting SWAPs as needed.
     """
 
-    layout = ir.initial_layout if ir.initial_layout else LayoutMap.trivial(ir.num_qubits)
-    routed_ops = list[GateOp] = []
+    base_layout = (
+        ir.initial_layout
+        if ir.initial_layout is not None
+        else LayoutMap({i: i for i in range(ir.num_qubits)})
+    )
+    initial_layout_snapshot = base_layout.copy()
+    layout = base_layout.copy()
+    routed_ops: list[GateOp] = []
 
     for op in ir.ops:
-        if not op.is_two_qubit:
-            if op.name not in target.native_1q_gates:
-                raise ValueError(f"1-qubit gate '{op.name}' is not native to the target hardware.")
+        if not op.is_two_qubit_gate:
             p = layout.to_physical(op.qubits[0])
             routed_ops.append(GateOp(name=op.name, qubits=(p,), params=op.params, matrix=op.matrix))
             continue
@@ -33,8 +37,8 @@ def route_circuit(ir: CircuitIR, target: HardwareTarget) -> CircuitIR:
         )
 
     return CircuitIR(
-        num_qubits=ir.num_qubits, 
-        ops=routed_ops, 
-        initial_layout=ir.initial_layout.copy() if ir.initial_layout else LayoutMap.trivial(ir.num_qubits),
-        final_layout=layout
-        )
+        num_qubits=ir.num_qubits,
+        ops=routed_ops,
+        initial_layout=initial_layout_snapshot,
+        final_layout=layout,
+    )

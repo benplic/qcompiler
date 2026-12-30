@@ -2,6 +2,7 @@ import math
 import matplotlib.pyplot as plt
 import numpy as np
 from qiskit import QuantumCircuit
+from qiskit.synthesis.qft import synth_qft_full
 from qiskit.circuit.library import QFT, MCMTGate, ZGate
 
 from qcompiler.benchmark import BenchmarkMetrics, evaluate_circuit, run_qiskit_transpiler
@@ -42,7 +43,7 @@ def build_4q_qpe_circuit(phase_theta: float = 0.375) -> QuantumCircuit:
         qc.cp(2 * math.pi * phase_theta * (2 ** idx), ctrl, 3)
 
     # Inverse QFT on counting register (introduces SWAPs and cross-qubit controlled phases)
-    qc.append(QFT(num_qubits=3, inverse=True, do_swaps=True), [0, 1, 2])
+    qc.append(synth_qft_full(num_qubits=3, inverse=True, do_swaps=True), [0, 1, 2])
     return qc
 
 
@@ -56,7 +57,12 @@ def compile_with_qcompiler(qc: QuantumCircuit, target: HardwareTarget) -> tuple[
 
     if native.final_layout is None:
         raise RuntimeError("Missing final_layout after synthesis.")
-    valid = verify_equivalence(qc, compiled, native.final_layout)
+    valid = verify_equivalence(
+        qc,
+        compiled,
+        final_layout=native.final_layout,
+        initial_layout=native.initial_layout,
+    )
     return compiled, valid
 
 
@@ -73,7 +79,7 @@ def plot_benchmark_results(
     fig, axes = plt.subplots(1, 3, figsize=(14, 4.5))
     panels = [
         ("depth", "Circuit Depth (lower is better)", None),
-        ("two_qubit_gates", "2Q Gate Count (lower is better)", None),
+        ("two_q_gates", "2Q Gate Count (lower is better)", None),  # was "two_qubit_gates"
         ("estimated_fidelity", "Estimated Fidelity (higher is better)", (0.0, 1.05)),
     ]
 
@@ -131,7 +137,7 @@ def main() -> None:
         for metrics, ok_str in zip(metrics_list, [str(valid), "-", "-"]):
             print(
                 f"{circuit_name:<12} {metrics.compiler:<12} {metrics.depth:>6} "
-                f"{metrics.total_gates:>6} {metrics.two_qubit_gates:>4} "
+                f"{metrics.total_gates:>6} {metrics.two_q_gates:>4} "
                 f"{metrics.estimated_fidelity:>10.4f} {ok_str:>6}"
             )
 
