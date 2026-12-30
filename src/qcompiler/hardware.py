@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 import networkx as nx
 
+
 @dataclass
 class HardwareTarget:
     """Represents physical QPU hardware, its gate sets, error characteristics, and connectivity."""
@@ -19,18 +20,29 @@ class HardwareTarget:
         self._shortest_paths = dict(nx.all_pairs_shortest_path(self.coupling_graph))
 
     @classmethod
-    def linear_4q(cls) -> HardwareTarget:
+    def linear_4q(cls, native_2q: str = "cz") -> HardwareTarget:
         """Create a simple linear 4-qubit hardware target."""
+        if native_2q not in {"cz", "cx"}:
+            raise ValueError(f"Unsupported native 2Q gate '{native_2q}'. Choose 'cz' or 'cx'.")
         return cls(
             name="LINEAR_4Q_QPU",
             coupling_graph=nx.path_graph(4),
             native_1q_gates=frozenset({"rz", "sx", "x"}),
-            native_2q_gates=frozenset({"cz"}),
+            native_2q_gates=frozenset({native_2q}),
         )
+
+    @property
+    def num_qubits(self) -> int:
+        """Return the number of physical qubits in the coupling graph."""
+        return self.coupling_graph.number_of_nodes()
 
     def are_connected(self, p0: int, p1: int) -> bool:
         """Check if two physical qubits are directly connected in the hardware."""
         return self.coupling_graph.has_edge(p0, p1)
+
+    def shortest_path(self, p0: int, p1: int) -> list[int]:
+        """Return the precomputed shortest path between two physical qubits."""
+        return list(self._shortest_paths[p0][p1])
 
     def neighbors(self, p: int) -> list[int]:
         """Return a list of indices of physical qubits that are directly connected to the given qubit."""
