@@ -2,11 +2,13 @@ import networkx as nx
 from .ir import CircuitIR, LayoutMap
 from .hardware import HardwareTarget
 
+
 def compute_trivial_layout(ir: CircuitIR) -> LayoutMap:
     return LayoutMap({i: i for i in range(ir.num_qubits)})
 
-def compute_layout(ir: CircuitIR, hardware: HardwareTarget) -> LayoutMap:
-    two_q_ops = ir.two_qubit_ops
+
+def compute_initial_layout(ir: CircuitIR, hardware: HardwareTarget) -> LayoutMap:
+    two_q_ops = ir.two_qubit_ops()
     if not two_q_ops:
         return compute_trivial_layout(ir)
 
@@ -23,7 +25,7 @@ def compute_layout(ir: CircuitIR, hardware: HardwareTarget) -> LayoutMap:
     virtual_order = sorted(
         interaction_graph.nodes(),
         key=lambda q: interaction_graph.degree(q, weight="weight"),
-        reverse=True
+        reverse=True,
     )
 
     physical_order = sorted(
@@ -33,8 +35,8 @@ def compute_layout(ir: CircuitIR, hardware: HardwareTarget) -> LayoutMap:
     )
 
     # Assign virtual qubits to physical qubits based on the sorted order
-    v2p = dict[int, int] = {} # virtual to physical mapping
-    used_physical = set[int] = set() # track used physical qubits
+    v2p: dict[int, int] = {}  # virtual to physical mapping
+    used_physical: set[int] = set()  # track used physical qubits
 
     for v in virtual_order:
         if v in v2p:
@@ -45,6 +47,21 @@ def compute_layout(ir: CircuitIR, hardware: HardwareTarget) -> LayoutMap:
         v2p[v] = anchor_p
         used_physical.add(anchor_p)
 
-        
+        # Place strongest unplaced interaction neighbors onto free adjacent pins
+        neighbors_by_weight = sorted(
+            interaction_graph.neighbors(v),
+            key=lambda nbr: interaction_graph[v][nbr]["weight"],
+            reverse=True,
+        )
+        for nbr in neighbors_by_weight:
+            if nbr in v2p:
+                continue
+            free_adj = [
+                p for p in hardware.coupling_graph.neighbors(anchor_p) if p not in used_physical
+            ]
+            if free_adj:
+                chosen_p = free_adj[0]
+                v2p[nbr] = chosen_p
+                used_physical.add(chosen_p)
 
-
+    return LayoutMap(v2p)
