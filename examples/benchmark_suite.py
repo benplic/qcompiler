@@ -78,9 +78,9 @@ def plot_benchmark_results(
 
     fig, axes = plt.subplots(1, 3, figsize=(14, 4.5))
     panels = [
-        ("depth", "Circuit Depth (lower is better)", None),
-        ("two_q_gates", "2Q Gate Count (lower is better)", None),  # was "two_qubit_gates"
-        ("estimated_fidelity", "Estimated Fidelity (higher is better)", (0.0, 1.05)),
+        ("pulse_depth", "Pulse Depth (excl. virtual Rz)", None),
+        ("two_q_gates", "2Q Gate Count (lower is better)", None),
+        ("estimated_fidelity", "Estimated Fidelity (physical pulses)", (0.0, 1.05)),
     ]
 
     for ax, (attr, title, ylim) in zip(axes, panels):
@@ -116,10 +116,10 @@ def main() -> None:
     ]
 
     print(
-        f"{'Circuit':<12} {'Compiler':<12} {'Depth':>6} "
-        f"{'Total':>6} {'2Q':>4} {'Est. Fid':>10} {'Valid':>6}"
+        f"{'Circuit':<12} {'Compiler':<12} {'Depth':>6} {'PDepth':>6} "
+        f"{'Total':>6} {'Phys1Q':>6} {'vRz':>5} {'2Q':>4} {'Est. Fid':>10} {'Valid':>6}"
     )
-    print("-" * 62)
+    print("-" * 82)
 
     all_results: dict[str, list[BenchmarkMetrics]] = {}
     for circuit_name, qc in workloads:
@@ -137,9 +137,11 @@ def main() -> None:
         for metrics, ok_str in zip(metrics_list, [str(valid), "-", "-"]):
             print(
                 f"{circuit_name:<12} {metrics.compiler:<12} {metrics.depth:>6} "
-                f"{metrics.total_gates:>6} {metrics.two_q_gates:>4} "
-                f"{metrics.estimated_fidelity:>10.4f} {ok_str:>6}"
+                f"{metrics.pulse_depth:>6} {metrics.total_gates:>6} "
+                f"{metrics.physical_1q_gates:>6} {metrics.virtual_rz_count:>5} "
+                f"{metrics.two_q_gates:>4} {metrics.estimated_fidelity:>10.4f} {ok_str:>6}"
             )
+
 
     output_path = "benchmark_results.png"
     plot_benchmark_results(all_results, output_path=output_path)

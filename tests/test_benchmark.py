@@ -49,9 +49,8 @@ def test_evaluate_counts_only_native_gates_and_estimates_fidelity():
     assert metrics.depth == qc.depth()
     assert metrics.total_gates == 4
     assert metrics.two_q_gates == 1
-    assert metrics.estimated_fidelity == pytest.approx(
-        (1.0 - target.error_1q) ** 3 * (1.0 - target.error_2q)
-    )
+    expected_fidelity = ((1.0 - target.error_1q) ** 2) * (1.0 - target.error_2q)
+    assert metrics.estimated_fidelity == pytest.approx(expected_fidelity)
 
 
 def test_evaluate_uses_configured_native_gate_sets():
