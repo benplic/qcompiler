@@ -1,4 +1,4 @@
-# quantum-compiler
+# qcompiler
 A lightweight, modular hardware-aware quantum circuit compiler written in Python. `qcompiler` lowers high-level Qiskit circuits into a hardware-agnostic Intermediate Representation (IR), maps and routes them onto a constrained 1D linear quantum processor, synthesizes native gate sequences, and formally verifies unitary equivalence.
 
 
